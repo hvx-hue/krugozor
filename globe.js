@@ -195,7 +195,7 @@ const Globe = (() => {
   function theme(name) { G.theme = name; draw(); }
 
   function resize() {
-    if (!cv.clientWidth) return;
+    if (!cv || !cv.clientWidth) return;
     G.w = cv.clientWidth; G.h = cv.clientHeight; G.dpr = Math.min(devicePixelRatio || 1, 2);
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     stars = Array.from({ length: 260 }, () => [rnd() * G.w * G.dpr, rnd() * G.h * G.dpr, (rnd() * 2.2 + 1) * G.dpr, 0, .82, .88, 1, .2 + rnd() * .65]);

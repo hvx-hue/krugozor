@@ -12,7 +12,7 @@ const nf = n => Math.round(n).toLocaleString('ru-RU');
 let C, D, M110;
 try {
   const get = async (f, as = 'json') => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r[as](); };
-  [C, D, M110] = await Promise.all([get('countries.json'), get('content.json'), get('g110.bin', 'arrayBuffer')]);
+  [C, D, M110] = await Promise.all([get('countries.json'), get('content.json'), get('g110.bin', 'arrayBuffer').catch(() => null)]);
 } catch (e) {
   $('#splashText').textContent = 'Не удалось загрузить данные. Проверьте интернет и обновите страницу.';
   return;
@@ -139,7 +139,7 @@ const lessonRank = l => S.lessons[l.id] ? 2 : S.pos[l.id] ? 0 : 1;
 const nextLesson = () => { if (!teaserQ.length) teaserQ = shuffle(D.lessons).sort((a, b) => lessonRank(a) - lessonRank(b)); return teaserQ.shift(); };
 const nextCountry = () => { if (!countryQ.length) countryQ = shuffle(C.filter(c => !['XK', 'TW', 'PS', 'IL'].includes(c.id))); return countryQ.shift(); };
 const words = t => String(Array.isArray(t) ? t.join(' ') : t || '').split(/\s+/).length;
-const mins = l => Math.max(3, Math.round(l.cards.reduce((n, c) => n + words(c[0]) + words(c[1]) + (c[2] ? words(c[2]) : 0), 0) / 130 + (l.quiz.length + l.cards.filter(c => c[2]).length) * .4 + (l.order ? 1 : 0)));
+const mins = l => Math.max(3, Math.round(l.cards.reduce((n, c) => n + words(c[0]) + words(c[1]) + (c[2] ? words(c[2]) : 0), 0) / 150 + (l.quiz.length + l.cards.filter(c => c[2]).length) * .35 + (l.order ? 1 : 0)));
 
 /* Обложка карточки: рельеф в горизонталях, у каждой свой (метод марширующих квадратов) */
 const MS = [[], [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [0, 2], [0, 1, 2, 3], [1, 2], [3, 1], [0, 1], [3, 0], []];
@@ -219,7 +219,7 @@ function lessonCard(l) {
   return n;
 }
 function countryCard(c) {
-  const n = coverCard('world', c.flag, `<span class="chip">Страна</span><h2>${esc(c.name)}</h2><p class="a">Помните, какая у неё столица?</p>`,
+  const n = coverCard('world', c.flag, `<span class="chip">Страна</span><h2>${esc(c.name)}</h2><p class="a">Помните столицу этой страны?</p>`,
     '<button class="btn primary rev">Показать</button><button class="btn map">На карте</button>', c.id);
   $('.rev', n).onclick = e => { $('.a', n).innerHTML = `Столица: <b>${esc(c.cap)}</b>.${c.capnote ? ' ' + esc(c.capnote) : ''}`; e.target.disabled = true; act(); };
   $('.map', n).onclick = () => { show('mapView'); requestAnimationFrame(() => openCountry(c.id)); };
@@ -288,14 +288,14 @@ function lessonList() {
   $('#lessonList').innerHTML = `<div class="wrap">${TRACKS.map(([t, name]) => { const list = D.lessons.filter(l => l.track === t); return list.length ? `<h3>${name}</h3><div class="grid">${list.map(row).join('')}</div>` : ''; }).join('')}</div>`;
   $$('#lessonList .row').forEach(b => b.onclick = () => openLesson(lessonById[b.dataset.l]));
 }
-const era = y => y < 0 ? `${-y} год до н. э.` : `${y} год`;
+const era = (y, about) => `${about ? 'около ' : ''}${Math.abs(y)} ${about ? 'года' : 'год'}${y < 0 ? ' до н. э.' : ''}`;
 function openLesson(l) {
   const checks = l.cards.filter(c => c[2]), texts = l.cards.filter(c => !c[2]);
   const why = '<p class="why" aria-live="polite" hidden></p>';
   const body = [
     `<div class="em" aria-hidden="true">${l.emoji}</div><h2>${esc(l.title)}</h2><p class="sub">${esc(l.sub)}.</p><p class="sub">Примерно ${mins(l)} мин: ${plural(texts.length, 'карточка', 'карточки', 'карточек')}, ${plural(checks.length + l.quiz.length, 'вопрос', 'вопроса', 'вопросов')}${l.order ? ' и задание на порядок событий' : ''}.</p><button class="btn resume" hidden></button>`,
     ...l.cards.map(c => c[2] ? `<p class="small sub">Проверка по ходу урока</p><h3>${esc(c[0])}</h3><div class="opts" data-c></div>${why}` : `<h2>${esc(c[0])}</h2><p>${esc(c[1])}</p>`),
-    ...(l.order ? [`<h2>Расставьте по порядку</h2><p class="sub">Нажимайте события от самого раннего к самому позднему.</p><div class="opts order">${shuffle(l.order).map(([y, t]) => `<button class="opt" data-y="${y}">${esc(t)}</button>`).join('')}</div><p class="why" aria-live="polite"></p>`] : []),
+    ...(l.order ? [`<h2>Расставьте по порядку</h2><p class="sub">Нажимайте события от самого раннего к самому позднему.</p><div class="opts order">${shuffle(l.order).map(([y, t, a]) => `<button class="opt" data-y="${y}" data-a="${a || ''}">${esc(t)}</button>`).join('')}</div><p class="why" aria-live="polite"></p>`] : []),
     ...l.quiz.map((q, i) => `<p class="small sub">Вопрос ${i + 1} из ${l.quiz.length}</p><h3>${esc(q[0])}</h3><div class="opts" data-q="${i}"></div>${why}`),
     `<div class="em" aria-hidden="true">🎯</div><h2 class="endT"></h2><p class="endP sub"></p><h3>Что было в уроке</h3><ul class="facts">${texts.map(c => `<li>${esc(c[0])}</li>`).join('')}</ul><div>${l.src.map(k => `<div>${srcLink(k)}</div>`).join('')}</div>`
   ];
@@ -317,7 +317,7 @@ function openLesson(l) {
       const note = ob.nextElementSibling, y = +b.dataset.y;
       if (b.classList.contains('good')) return;
       if (y !== years[k]) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); note.textContent = 'Есть событие раньше этого.'; return; }
-      b.classList.add('good'); b.insertAdjacentHTML('beforeend', ` <small>${era(y)}</small>`); ob.insertBefore(b, ob.children[k]); k++;
+      b.classList.add('good'); b.insertAdjacentHTML('beforeend', ` <small>${era(y, b.dataset.a)}</small>`); ob.insertBefore(b, ob.children[k]); k++;
       note.textContent = k === years.length ? 'Всё по порядку.' : '';
       if (k === years.length) act();
     });
@@ -360,7 +360,7 @@ $('#meBtn').onclick = () => {
     </div>
     <div class="block"><h3>Тема оформления</h3><div class="seg3" role="group" aria-label="Тема оформления">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button data-set="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join('')}</div></div>
     <div class="block"><h3>Сохранённое</h3>${saved.length ? `<ul class="facts">${saved.map(f => `<li><b>${esc(f.title)}</b><br>${esc(f.text)}<br>${srcLink(f.src)}</li>`).join('')}</ul>` : '<p class="sub">Пока пусто. Нажмите «Сохранить» на карточке в ленте.</p>'}</div>
-    <div class="block"><h3>Откуда данные</h3><p class="small sub">Население и ВВП стран: Всемирный банк, 2025 год. Рост, инфляция, госдолг и безработица: МВФ, выпуск октября 2026, цифры за 2026 год прогнозные. История и устройство стран: CIA World Factbook (издание закрыто в феврале 2026). Новости: на 30 декабря 2026. Ссылка на источник есть на каждой карточке и в конце урока.</p></div>
+    <div class="block"><h3>Откуда данные</h3><p class="small sub">Население и ВВП стран: Всемирный банк, 2025 год. Рост, инфляция, госдолг и безработица: МВФ, выпуск октября 2026, цифры за 2026 год прогнозные. История и устройство стран: CIA World Factbook (издание закрыто в феврале 2026). Новости: на 31 декабря 2026. Ссылка на источник есть на каждой карточке и в конце урока.</p></div>
     <p class="small sub">Прогресс хранится только в этом браузере.</p>
     <button class="btn wide" id="reset">Сбросить прогресс</button>`, { modal: true, full: true });
   $$('#sheetBody [data-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.set; save(); applyTheme(); $$('#sheetBody [data-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -681,7 +681,7 @@ function play(set, rankedDay) {
 }
 
 /* ---------- запуск ---------- */
-const globeOK = Globe.init($('#globe'), C, M110);
+const globeOK = !!M110 && Globe.init($('#globe'), C, M110);
 let detail = false;
 function loadDetail() {
   if (detail || !globeOK) return; detail = true;
