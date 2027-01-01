@@ -11,6 +11,7 @@ FEED = 'https://news.un.org/feed/subscribe/ru/news/all/rss.xml'
 SOURCE = 'Новости ООН'
 OUT = pathlib.Path('news.json')
 KEEP = 20
+DIGESTS = ('Главные новости дня', 'Главные события')  # обзоры повторяют отдельные новости
 
 
 def clean(text):
@@ -39,7 +40,7 @@ def parse(data):
     for item in ET.fromstring(data).iter('item'):
         title = clean(item.findtext('title'))
         link = (item.findtext('link') or '').strip().replace('http://', 'https://', 1)
-        if not title or not link.startswith('https://news.un.org/'):
+        if not title or title.startswith(DIGESTS) or not link.startswith('https://news.un.org/'):
             continue
         try:
             date = parsedate_to_datetime(item.findtext('pubDate')).date().isoformat()
@@ -81,7 +82,7 @@ def main():
         if not old.get('items'):
             save([], f'{type(error).__name__}: {error} {seen}'.strip())
         return
-    merged = {i['id']: i for i in old.get('items', []) + fresh}
+    merged = {i['id']: i for i in old.get('items', []) + fresh if not i['title'].startswith(DIGESTS)}
     items = sorted(merged.values(), key=lambda i: (i['date'], i['id']), reverse=True)[:KEEP]
     if items != old.get('items') or old.get('error'):
         save(items)
