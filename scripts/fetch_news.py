@@ -3,7 +3,7 @@
 
 Запускается по расписанию из .github/workflows/news.yml. Только стандартная библиотека.
 """
-import datetime, hashlib, html, json, pathlib, re, sys, urllib.request
+import datetime, gzip, hashlib, html, json, pathlib, re, sys, urllib.request, zlib
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
@@ -24,6 +24,15 @@ def short(text, limit=240):
     cut = text[:limit]
     end = max(cut.rfind('. '), cut.rfind('! '), cut.rfind('? '))
     return cut[:end + 1] if end > 80 else cut[:cut.rfind(' ')].rstrip(',;:–— ') + '…'
+
+
+def unpack(data):
+    """Некоторые серверы сжимают ответ, даже если их об этом не просили."""
+    if data[:2] == b'\x1f\x8b':
+        data = gzip.decompress(data)
+    elif data[:1] == b'\x78':
+        data = zlib.decompress(data)
+    return data.strip()
 
 
 def parse(data):
@@ -56,16 +65,21 @@ def save(items, error=''):
 
 def main():
     old = load()
+    seen = ''
     try:
-        request = urllib.request.Request(FEED, headers={'User-Agent': 'krugozor-news (+https://github.com/hvx-hue/krugozor)'})
+        request = urllib.request.Request(FEED, headers={
+            'User-Agent': 'krugozor-news (+https://github.com/hvx-hue/krugozor)',
+            'Accept': 'application/rss+xml, application/xml;q=0.9'})
         with urllib.request.urlopen(request, timeout=30) as response:
-            fresh = list(parse(response.read()))
+            raw = response.read()
+            seen = f"{response.status} {response.headers.get('Content-Type')} {response.headers.get('Content-Encoding')} {raw[:80]!r}"
+        fresh = list(parse(unpack(raw)))
         if not fresh:
             raise ValueError('в ленте нет подходящих записей')
     except Exception as error:  # сеть или формат: старые новости остаются
         print('Не удалось получить ленту:', error, file=sys.stderr)
-        if not OUT.exists():
-            save([], f'{type(error).__name__}: {error}')
+        if not old.get('items'):
+            save([], f'{type(error).__name__}: {error} {seen}'.strip())
         return
     merged = {i['id']: i for i in old.get('items', []) + fresh}
     items = sorted(merged.values(), key=lambda i: (i['date'], i['id']), reverse=True)[:KEEP]
