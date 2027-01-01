@@ -129,6 +129,20 @@ const hash = t => [...String(t)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) 
 const plural = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c}`;
 const NEWS = D.news || [];
 const itemById = Object.fromEntries([...D.facts, ...NEWS].map(f => [f.id, f]));
+/* свежие заголовки: приходят только в установленной версии, последние хранятся на устройстве */
+const LIVE_KEY = 'krugozor.news';
+function addLive(items) {
+  let n = 0;
+  for (const it of items) {
+    if (!it || !it.id || !it.title || !/^\d{4}-\d{2}-\d{2}$/.test(it.date) || !/^https:\/\//.test(it.url) || itemById[it.id]) continue;
+    D.sources[it.id] = [it.source || 'Новости ООН', it.url];
+    const item = { id: it.id, cat: 'news', date: it.date, title: it.title, text: it.text || '', src: it.id, iso: '' };
+    NEWS.push(item); itemById[item.id] = item; n++;
+  }
+  return n;
+}
+const cachedLive = () => { try { const a = JSON.parse(localStorage.getItem(LIVE_KEY)); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+if (window.KZ_NEWS_URL) addLive(cachedLive());
 const feed = $('#feed');
 let factQ = [], newsQ = [], quizQ = [], teaserQ = [], countryQ = [], count = 0;
 const bySeen = (a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0);
@@ -352,6 +366,7 @@ $('#meBtn').onclick = () => {
   const saved = S.saved.map(id => itemById[id]).filter(Boolean);
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { v: S.days[dkey(d)] || 0, l: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][d.getDay()] }; });
   const tile = (a, b) => `<div class="tile"><small>${a}</small><b>${b}</b></div>`;
+  const newest = NEWS.reduce((m, n) => n.date > m ? n.date : m, '');
   openSheet(`<h2>Мой прогресс</h2>
     <div class="bento">
       <div class="tile wide"><small>Карточек сегодня</small><b>${S.days[dkey()] || 0} <i>из ${GOAL}</i></b>
@@ -360,7 +375,7 @@ $('#meBtn').onclick = () => {
     </div>
     <div class="block"><h3>Тема оформления</h3><div class="seg3" role="group" aria-label="Тема оформления">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button data-set="${k}" aria-pressed="${S.theme === k}">${t}</button>`).join('')}</div></div>
     <div class="block"><h3>Сохранённое</h3>${saved.length ? `<ul class="facts">${saved.map(f => `<li><b>${esc(f.title)}</b><br>${esc(f.text)}<br>${srcLink(f.src)}</li>`).join('')}</ul>` : '<p class="sub">Пока пусто. Нажмите «Сохранить» на карточке в ленте.</p>'}</div>
-    <div class="block"><h3>Откуда данные</h3><p class="small sub">Население и ВВП стран: Всемирный банк, 2025 год. Рост, инфляция, госдолг и безработица: МВФ, выпуск октября 2026, цифры за 2026 год прогнозные. История и устройство стран: CIA World Factbook (издание закрыто в феврале 2026). Новости: на 31 декабря 2026. Ссылка на источник есть на каждой карточке и в конце урока.</p></div>
+    <div class="block"><h3>Откуда данные</h3><p class="small sub">Население и ВВП стран: Всемирный банк, 2025 год. Рост, инфляция, госдолг и безработица: МВФ, выпуск октября 2026, цифры за 2026 год прогнозные. История и устройство стран: CIA World Factbook (издание закрыто в феврале 2026). Новости: на ${day(newest)} ${newest.slice(0, 4)} года.${window.KZ_NEWS_URL ? ' Свежие заголовки приходят из ленты «Новости ООН».' : ''} Ссылка на источник есть на каждой карточке и в конце урока.</p></div>
     <p class="small sub">Прогресс хранится только в этом браузере.</p>
     <button class="btn wide" id="reset">Сбросить прогресс</button>`, { modal: true, full: true });
   $$('#sheetBody [data-set]').forEach(b => b.onclick = () => { S.theme = b.dataset.set; save(); applyTheme(); $$('#sheetBody [data-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -688,6 +703,19 @@ function loadDetail() {
   fetch('g50.bin').then(r => { if (!r.ok) throw new Error('g50'); return r.arrayBuffer(); }).then(Globe.setDetail).catch(() => { detail = false; });
 }
 applyTheme(); refreshLearned(); ring(); more();
+let liveAt = 0;
+function loadLive() {
+  if (!window.KZ_NEWS_URL || Date.now() - liveAt < 18e5) return;
+  liveAt = Date.now();
+  fetch(window.KZ_NEWS_URL, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j?.items?.length) return;
+    const keep = cachedLive().filter(o => S.saved.includes(o.id) && !j.items.some(i => i.id === o.id));
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify(j.items.concat(keep))); } catch (_) {}
+    if (addLive(j.items)) { newsQ = []; toast('В ленте появились свежие новости'); }
+  }).catch(() => { liveAt = 0; });
+}
+loadLive();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLive(); });
 $('#splash').classList.add('off');
 setTimeout(loadDetail, 2500);
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(repaint, 150); });

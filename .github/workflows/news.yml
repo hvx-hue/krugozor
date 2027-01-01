@@ -1,0 +1,32 @@
+name: Новости
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'   # каждые 4 часа
+  workflow_dispatch:
+  push:
+    paths: ['scripts/fetch_news.py', '.github/workflows/news.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fetch_news.py
+      - name: Сохранить, если есть новое
+        run: |
+          [ -n "$(git status --porcelain news.json)" ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json
+          git commit -m "Свежие новости"
+          git pull --rebase
+          git push
