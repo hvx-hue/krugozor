@@ -1,5 +1,5 @@
 // всё приложение сохраняется на устройстве при первом открытии
-const CACHE = 'krugozor-a3b179c03d';
+const CACHE = 'krugozor-fe9b7a64cb';
 const FILES = ["./", "app.css", "app.js", "apple-touch-icon.png", "content.json", "countries.json", "g110.bin", "g50.bin", "globe.js", "icon-192.png", "icon-512.png", "index.html", "literata-cyrillic-400.woff2", "literata-cyrillic-700.woff2", "literata-latin-400.woff2", "literata-latin-700.woff2", "manifest.webmanifest", "pwa.js"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('krugozor-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

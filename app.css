@@ -210,6 +210,19 @@ details p{padding-bottom:12px;font-size:15px;color:var(--sub)}
 .total{font-size:clamp(48px,12vw,76px);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 
 @media (max-height:620px){.big,.art{flex-basis:20%}.card h2{font-size:23px}}
+/* факты и новости: сначала место тексту, обложке остаток */
+.card.fit .art{flex:1 1 0;min-height:64px}
+.card.long h2{font-size:clamp(22px,3.2vh,32px);line-height:1.18}
+.card.long p{font-size:clamp(16px,2vh,19px);line-height:1.45}
+@media (max-height:760px){
+  .card.long h2{font-size:21px}
+  .card.fit .body{gap:8px;padding-inline:20px}
+  .card.long p{font-size:16px}
+  .card.fit .acts{padding:6px 16px 14px}
+}
+.card.huge h2{font-size:clamp(19px,2.8vh,30px)}
+.card.live p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:clip;flex:none}
+@media (max-height:760px){.card.huge h2{font-size:19px}.card.live p{-webkit-line-clamp:4}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}}
 
 /* карточка страны и профиль */

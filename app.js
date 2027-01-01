@@ -190,7 +190,8 @@ function art(canvas, seed, color) {
 
 function factCard(f) {
   const news = f.cat === 'news', saved = S.saved.includes(f.id);
-  const n = el(`<div class="slot" data-fact="${f.id}"><article class="card" style="--c:${tone(f.cat)}">
+  const size = (f.title.length > 60 || f.title.length + f.text.length > 190 ? ' long' : '') + (f.title.length > 80 ? ' huge' : '') + (f.src === f.id ? ' live' : '');
+  const n = el(`<div class="slot" data-fact="${f.id}"><article class="card fit${size}" style="--c:${tone(f.cat)}">
     <div class="art"><canvas></canvas></div>
     <div class="body"><span class="chip">${news ? `Новость, ${day(f.date)}` : CAT[kindOf(f.cat)]}</span><h2>${esc(f.title)}</h2><p>${esc(f.text)}</p>${srcLink(f.src)}</div>
     <div class="acts"><button class="btn save ${saved ? 'saved' : ''}" aria-pressed="${saved}">${saved ? 'Сохранено' : 'Сохранить'}</button>${f.iso && byId[f.iso] ? '<button class="btn map">На карте</button>' : ''}</div></article></div>`);
@@ -262,8 +263,7 @@ const kick = () => { if (!painting && !scrolling && paintQ.size) painting = requ
 function paintLater(n) { paintQ.add(n); kick(); }
 function paintStep() {
   painting = 0; if (scrolling) return;
-  const [n] = paintQ; if (!n) return; paintQ.delete(n);
-  if (n.near) { n.draw(); n.painted = true; }
+  for (const n of paintQ) { paintQ.delete(n); if (n.near) { n.draw(); n.painted = true; break; } }
   kick();
 }
 feed.addEventListener('scroll', () => { clearTimeout(scrolling); scrolling = setTimeout(() => { scrolling = 0; kick(); }, 110); }, { passive: true });
